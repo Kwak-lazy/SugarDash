@@ -34,12 +34,24 @@ namespace SugarDash.Presentation
         [SerializeField] private Color highGlucoseStartColor;
         [SerializeField] private Color highGlucoseEndColor;
 
+        [Header("2형 피로 말풍선")]
+        [SerializeField] private string fatigueMessage = "피곤해요";
+        [SerializeField, Min(0.1f)] private float fatigueShowSec = 2f;
+
         private RunController _run;
         private GameFlowController _flow;
         private int _shownRunCount;
         private float _meterTextHideAt = -1;
         private double _hyperThreshold;
         private double _maxGlucose;
+
+        private string _defaultWarningText;
+        private float _fatigueHideAt = -1f;
+
+        private void Awake()
+        {
+            _defaultWarningText = warningText != null ? warningText.text : string.Empty;
+        }
 
         /// <summary>GameBootstrapper가 연결한다. 반환값을 Dispose하면 구독과 버튼 연결을 해제한다.</summary>
         public IDisposable Bind(RunController run, GameFlowController flow, DomainEventBus bus,
@@ -75,6 +87,15 @@ namespace SugarDash.Presentation
             });
         }
 
+        /// <summary>2형 신호가 발생했을 때 피로 말풍선을 잠시 표시한다.</summary>
+        public void ShowFatigueBubble()
+        {
+        if (warningText == null) return;
+
+            warningText.text = fatigueMessage;
+            warningText.enabled = true;
+            _fatigueHideAt = Time.unscaledTime + fatigueShowSec;
+        }
         private void Update()
         {
             if (_run == null) return;
@@ -100,7 +121,7 @@ namespace SugarDash.Presentation
             glucoseBar.value = (float)displayed;
             glucoseText.text = $"{displayed:0} mg/dL";
             ApplyGlucoseBarColor(displayed);
-            warningText.enabled = _run.IsGaugeWarningOn;
+            UpdateWarningText();
 
             var phase = _run.Phase;
             meterButton.interactable = _run.State == RunState.Running &&
@@ -118,6 +139,21 @@ namespace SugarDash.Presentation
             statusText.text = _run.State == RunState.Paused ? "잠시 멈춤" : "";
         }
 
+        private void UpdateWarningText()
+        {
+            if (warningText == null) return;
+
+            bool isFatigueVisible =
+            _fatigueHideAt >= 0f && Time.unscaledTime < _fatigueHideAt;
+
+            if (!isFatigueVisible && _fatigueHideAt >= 0f)
+        {
+        _fatigueHideAt = -1f;
+        warningText.text = _defaultWarningText;
+        }
+
+        warningText.enabled = isFatigueVisible || _run.IsGaugeWarningOn;
+        }
         private void ApplyGlucoseBarColor(double displayed)
         {
             if (glucoseFill == null) return;
